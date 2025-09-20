@@ -1,97 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:store/bloc/auth/auth_bloc.dart';
+import 'package:store/bloc/auth/auth_state.dart';
+import 'package:store/data/models/product_model.dart';
+import 'package:store/data/repositories/product_repository.dart';
+import 'package:store/presentation/screens/cart/cart_screen.dart';
+import 'package:store/presentation/screens/product/product_detail_screen.dart';
 import 'package:store/presentation/widgets/Category/category_list.dart';
 import 'package:store/presentation/widgets/Category/filter_bottom_sheet.dart';
 import 'package:store/presentation/widgets/Category/product_card.dart';
 
 class ElectronicsScreen extends StatefulWidget {
-  const ElectronicsScreen({super.key});
+  final String category; // e.g. "Electronics"
+
+  const ElectronicsScreen({super.key, required this.category});
 
   @override
   State<ElectronicsScreen> createState() => _ElectronicsScreenState();
 }
 
 class _ElectronicsScreenState extends State<ElectronicsScreen> {
+  final ProductRepository _productRepo = ProductRepository();
+  bool _isSearching = false;
+  TextEditingController _searchController = TextEditingController();
+
+  // Subcategories (updated)
   final List<Map<String, String>> subCategories = [
-    {'name': 'Laptops', 'items': '124 products', 'color': '0xFF6A5AE0'},
-    {'name': 'Smartphones', 'items': '98 products', 'color': '0xFFFF8FA2'},
-    {'name': 'Smart Watches', 'items': '76 products', 'color': '0xFF5EC9A9'},
-    {'name': 'Headphones', 'items': '54 products', 'color': '0xFFFFB74D'},
-    {'name': 'Cameras', 'items': '43 products', 'color': '0xFF4FC3F7'},
-    {'name': 'Gaming', 'items': '67 products', 'color': '0xFF9575CD'},
-  ];
-
-  final List<Map<String, dynamic>> demoProducts = [
     {
-      'name': 'MacBook Pro 16"',
-      'image': 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8',
-      'price': '\$2,399',
-      'rating': 4.8,
-      'reviews': 124,
-      'inStock': true,
-      'isNew': true,
-      'discount': 0,
-    },
-
-    {
-      'name': 'Samsung Galaxy S23',
-      'image': 'https://images.unsplash.com/photo-1610945265064-0e34e5519bbf',
-      'price': '\$899',
-      'rating': 4.7,
-      'reviews': 189,
-      'inStock': true,
-      'isNew': true,
-      'discount': 5,
+      'name': 'Mobiles & Accessories',
+      'items': '124 products',
+      'color': '0xFF6A5AE0',
     },
     {
-      'name': 'Apple Watch Series 8',
-      'image': 'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1',
-      'price': '\$399',
-      'rating': 4.8,
-      'reviews': 167,
-      'inStock': false,
-      'isNew': false,
-      'discount': 0,
+      'name': 'Laptops & Accessories',
+      'items': '98 products',
+      'color': '0xFFFF8FA2',
     },
     {
-      'name': 'Sony WH-1000XM5',
-      'image': 'https://images.unsplash.com/photo-1519677100203-a0e668c92439',
-      'price': '\$349',
-      'rating': 4.9,
-      'reviews': 287,
-      'inStock': true,
-      'isNew': false,
-      'discount': 15,
+      'name': 'Computers & Components',
+      'items': '76 products',
+      'color': '0xFF5EC9A9',
     },
     {
-      'name': 'Canon EOS R5',
-      'image': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32',
-      'price': '\$3,899',
-      'rating': 4.9,
-      'reviews': 89,
-      'inStock': true,
-      'isNew': true,
-      'discount': 8,
+      'name': 'Audio & Wearables',
+      'items': '54 products',
+      'color': '0xFFFFB74D',
     },
     {
-      'name': 'PlayStation 5',
-      'image': 'https://images.unsplash.com/photo-1606813907291-d86efa9b94db',
-      'price': '\$499',
-      'rating': 4.8,
-      'reviews': 312,
-      'inStock': false,
-      'isNew': false,
-      'discount': 0,
+      'name': 'Cameras & Photography',
+      'items': '43 products',
+      'color': '0xFF4FC3F7',
     },
     {
-      'name': 'iPad Pro 12.9"',
-      'image': 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0',
-      'price': '\$1,099',
-      'rating': 4.7,
-      'reviews': 156,
-      'inStock': true,
-      'isNew': true,
-      'discount': 12,
+      'name': 'TVs & Home Entertainment',
+      'items': '67 products',
+      'color': '0xFF9575CD',
+    },
+    {'name': 'Gaming', 'items': '45 products', 'color': '0xFFFF7043'},
+    {'name': 'Home Appliances', 'items': '72 products', 'color': '0xFF26C6DA'},
+    {
+      'name': 'Networking & Smart Devices',
+      'items': '38 products',
+      'color': '0xFFAB47BC',
+    },
+    {
+      'name': 'Electronic Accessories',
+      'items': '59 products',
+      'color': '0xFF66BB6A',
     },
   ];
 
@@ -103,44 +79,19 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> {
     'On Sale': false,
   };
 
-  List<Map<String, dynamic>> get _filteredProducts {
-    List<Map<String, dynamic>> filtered = List.from(demoProducts);
+  late Future<List<Product>> _productsFuture;
+  final ScrollController _scrollController = ScrollController();
 
-    if (_activeFilters['In Stock']!) {
-      filtered = filtered.where((p) => p['inStock']).toList();
-    }
-    if (_activeFilters['New Arrivals']!) {
-      filtered = filtered.where((p) => p['isNew']).toList();
-    }
-    if (_activeFilters['On Sale']!) {
-      filtered = filtered.where((p) => p['discount'] > 0).toList();
-    }
-
-    switch (_selectedSort) {
-      case 'price_low':
-        filtered.sort(
-          (a, b) => _parsePrice(a['price']).compareTo(_parsePrice(b['price'])),
-        );
-        break;
-      case 'price_high':
-        filtered.sort(
-          (a, b) => _parsePrice(b['price']).compareTo(_parsePrice(a['price'])),
-        );
-        break;
-      case 'rating':
-        filtered.sort((a, b) => b['rating'].compareTo(a['rating']));
-        break;
-      case 'popular':
-      default:
-        filtered.sort((a, b) => b['reviews'].compareTo(a['reviews']));
-        break;
-    }
-
-    return filtered;
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
   }
 
-  double _parsePrice(String price) =>
-      double.parse(price.replaceAll('\$', '').replaceAll(',', ''));
+  void _loadProducts() {
+    final currentSubCategory = subCategories[selectedIndex]['name']!;
+    _productsFuture = _productRepo.getProductsBySubCategory(currentSubCategory);
+  }
 
   void _showFilterSheet(BuildContext context) {
     showModalBottomSheet(
@@ -161,203 +112,25 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final currentCategory = subCategories[selectedIndex]['name']!;
-    final filteredProducts = _filteredProducts;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(
-          'Electronics',
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF1A1A1A),
-          ),
-        ),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_rounded,
-            color: Color(0xFF6A5AE0),
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search_rounded, color: Color(0xFF6A5AE0)),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(
-              Icons.shopping_cart_outlined,
-              color: Color(0xFF6A5AE0),
-            ),
-            onPressed: () {},
-          ),
-        ],
-      ),
-      body: Row(
-        children: [
-          SizedBox(
-            width: MediaQuery.of(context).size.width * 0.28,
-            child: CategoryList(
-              subCategories: subCategories,
-              selectedIndex: selectedIndex,
-              onTap: (i) => setState(() => selectedIndex = i),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Top row: category name + filter icon
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            currentCategory,
-                            style: GoogleFonts.poppins(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.filter_list_rounded,
-                              color: Color(0xFF6A5AE0),
-                            ),
-                            onPressed: () => _showFilterSheet(context),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      // Badge below, can wrap if needed
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6A5AE0).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          '${filteredProducts.length} products',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            color: const Color(0xFF6A5AE0),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (_selectedSort.isNotEmpty ||
-                      _activeFilters.containsValue(true))
-                    SizedBox(
-                      height: 40,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          if (_selectedSort.isNotEmpty)
-                            FilterChip(
-                              label: Text(
-                                _getSortLabel(_selectedSort),
-                                style: GoogleFonts.poppins(fontSize: 12),
-                              ),
-                              selected: true,
-                              onSelected:
-                                  (_) => setState(() => _selectedSort = ''),
-                              backgroundColor: const Color(
-                                0xFF6A5AE0,
-                              ).withOpacity(0.1),
-                              selectedColor: const Color(
-                                0xFF6A5AE0,
-                              ).withOpacity(0.2),
-                              labelStyle: const TextStyle(
-                                color: Color(0xFF6A5AE0),
-                              ),
-                              side: BorderSide.none,
-                            ),
-                          const SizedBox(width: 8),
-                          ..._activeFilters.entries
-                              .where((e) => e.value)
-                              .map(
-                                (filter) => Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: FilterChip(
-                                    label: Text(
-                                      filter.key,
-                                      style: GoogleFonts.poppins(fontSize: 12),
-                                    ),
-                                    selected: true,
-                                    onSelected:
-                                        (selected) => setState(
-                                          () =>
-                                              _activeFilters[filter.key] =
-                                                  selected,
-                                        ),
-                                    deleteIcon: const Icon(
-                                      Icons.close,
-                                      size: 16,
-                                      color: Color(0xFF5EC9A9),
-                                    ),
-                                    onDeleted:
-                                        () => setState(
-                                          () =>
-                                              _activeFilters[filter.key] =
-                                                  false,
-                                        ),
-                                    backgroundColor: const Color(
-                                      0xFF5EC9A9,
-                                    ).withOpacity(0.1),
-                                    selectedColor: const Color(
-                                      0xFF5EC9A9,
-                                    ).withOpacity(0.2),
-                                    labelStyle: const TextStyle(
-                                      color: Color(0xFF5EC9A9),
-                                    ),
-                                    side: BorderSide.none,
-                                  ),
-                                ),
-                              ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: GridView.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                            childAspectRatio: 0.5,
-                          ),
-                      itemCount: filteredProducts.length,
-                      itemBuilder:
-                          (context, i) =>
-                              ProductCard(product: filteredProducts[i]),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _filterProducts(String query) {
+    final currentSubCategory = subCategories[selectedIndex]['name']!;
+    setState(() {
+      _productsFuture = _productRepo
+          .getProductsBySubCategory(currentSubCategory)
+          .then((products) {
+            if (query.isEmpty) return products;
+            return products
+                .where(
+                  (p) =>
+                      p.name.toLowerCase().contains(query.toLowerCase()) ||
+                      (p.description?.toLowerCase().contains(
+                            query.toLowerCase(),
+                          ) ??
+                          false),
+                )
+                .toList();
+          });
+    });
   }
 
   String _getSortLabel(String sortValue) {
@@ -372,5 +145,601 @@ class _ElectronicsScreenState extends State<ElectronicsScreen> {
       default:
         return 'Most Popular';
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 375;
+    final scaleFactor = screenWidth / 390;
+    final currentCategory = subCategories[selectedIndex]['name']!;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: _buildAppBar(context, scaleFactor),
+      body:
+          _isSearching
+              ? _buildSearchResults(context, scaleFactor)
+              : Row(
+                children: [
+                  // Left subcategory list
+                  _buildCategorySidebar(scaleFactor),
+                  // Right content
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.all(16 * scaleFactor),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildHeaderSection(currentCategory, scaleFactor),
+                          SizedBox(height: 8 * scaleFactor),
+                          _buildProductCount(scaleFactor),
+                          SizedBox(height: 16 * scaleFactor),
+                          _buildFilterChips(scaleFactor),
+                          SizedBox(height: 16 * scaleFactor),
+                          _buildProductGrid(
+                            context,
+                            isSmallScreen,
+                            scaleFactor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar(BuildContext context, double scaleFactor) {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 2,
+      shadowColor: Colors.black.withOpacity(0.1),
+      title:
+          _isSearching
+              ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                style: GoogleFonts.poppins(
+                  color: const Color(0xFF1E293B),
+                  fontSize: 16 * scaleFactor,
+                ),
+                decoration: InputDecoration(
+                  hintText: "Search electronics...",
+                  hintStyle: GoogleFonts.poppins(
+                    color: const Color(0xFF94A3B8),
+                    fontSize: 16 * scaleFactor,
+                  ),
+                  border: InputBorder.none,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.close, color: Color(0xFF64748B)),
+                    onPressed: () {
+                      setState(() {
+                        _isSearching = false;
+                        _searchController.clear();
+                        _loadProducts();
+                      });
+                    },
+                  ),
+                ),
+                onChanged: _filterProducts,
+              )
+              : Text(
+                "Electronics",
+                style: GoogleFonts.poppins(
+                  color: const Color(0xFF1E293B),
+                  fontSize: 20 * scaleFactor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+      leading:
+          _isSearching
+              ? IconButton(
+                icon: const Icon(Icons.arrow_back, color: Color(0xFF6A5AE0)),
+                onPressed: () {
+                  setState(() {
+                    _isSearching = false;
+                    _searchController.clear();
+                    _loadProducts();
+                  });
+                },
+              )
+              : IconButton(
+                icon: const Icon(
+                  Icons.arrow_back_ios_rounded,
+                  color: Color(0xFF6A5AE0),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+      actions:
+          _isSearching
+              ? null
+              : [
+                IconButton(
+                  icon: const Icon(Icons.search, color: Color(0xFF6A5AE0)),
+                  onPressed: () {
+                    setState(() => _isSearching = true);
+                  },
+                ),
+                _buildCartIconWithBadge(context, scaleFactor),
+                SizedBox(width: 8 * scaleFactor),
+              ],
+    );
+  }
+
+  Widget _buildCartIconWithBadge(BuildContext context, double scaleFactor) {
+    return Stack(
+      children: [
+        IconButton(
+          icon: const Icon(
+            Icons.shopping_cart_outlined,
+            color: Color(0xFF6A5AE0),
+          ),
+          onPressed: () {
+            final authState = context.read<AuthBloc>().state;
+            int? userId;
+            if (authState is LoginSuccess) {
+              userId = authState.user.id;
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CartScreen(userId: userId ?? 0),
+              ),
+            );
+          },
+        ),
+        Positioned(
+          right: 8 * scaleFactor,
+          top: 8 * scaleFactor,
+          child: Container(
+            padding: EdgeInsets.all(4 * scaleFactor),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFF4757),
+              shape: BoxShape.circle,
+            ),
+            constraints: BoxConstraints(
+              minWidth: 18 * scaleFactor,
+              minHeight: 18 * scaleFactor,
+            ),
+            child: Text(
+              '3',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontSize: 10 * scaleFactor,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategorySidebar(double scaleFactor) {
+    return Container(
+      width: MediaQuery.of(context).size.width * 0.28,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(2, 0),
+          ),
+        ],
+      ),
+      child: CategoryList(
+        subCategories: subCategories,
+        selectedIndex: selectedIndex,
+        onTap: (i) {
+          setState(() {
+            selectedIndex = i;
+            _loadProducts();
+          });
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeaderSection(String currentCategory, double scaleFactor) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            currentCategory,
+            style: GoogleFonts.poppins(
+              fontSize: 22 * scaleFactor,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1E293B),
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF6A5AE0), Color(0xFF8B78FF)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(12 * scaleFactor),
+          ),
+          child: IconButton(
+            icon: const Icon(Icons.filter_list_rounded, color: Colors.white),
+            onPressed: () => _showFilterSheet(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProductCount(double scaleFactor) {
+    return FutureBuilder<List<Product>>(
+      future: _productsFuture,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 12 * scaleFactor,
+              vertical: 6 * scaleFactor,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(16 * scaleFactor),
+            ),
+            child: Text(
+              'Loading...',
+              style: GoogleFonts.poppins(
+                fontSize: 12 * scaleFactor,
+                color: const Color(0xFF64748B),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          );
+        }
+        return Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 12 * scaleFactor,
+            vertical: 8 * scaleFactor,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFF6A5AE0).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(16 * scaleFactor),
+          ),
+          child: Text(
+            '${snapshot.data!.length} products',
+            style: GoogleFonts.poppins(
+              fontSize: 12 * scaleFactor,
+              color: const Color(0xFF6A5AE0),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFilterChips(double scaleFactor) {
+    if (_selectedSort.isEmpty && !_activeFilters.containsValue(true)) {
+      return const SizedBox();
+    }
+
+    return SizedBox(
+      height: 40 * scaleFactor,
+      child: ListView(
+        controller: _scrollController,
+        scrollDirection: Axis.horizontal,
+        children: [
+          if (_selectedSort.isNotEmpty)
+            Container(
+              margin: EdgeInsets.only(right: 8 * scaleFactor),
+              child: FilterChip(
+                label: Text(
+                  _getSortLabel(_selectedSort),
+                  style: GoogleFonts.poppins(fontSize: 12 * scaleFactor),
+                ),
+                selected: true,
+                onSelected: (_) => setState(() => _selectedSort = ''),
+                backgroundColor: const Color(0xFF6A5AE0).withOpacity(0.1),
+                selectedColor: const Color(0xFF6A5AE0).withOpacity(0.2),
+                labelStyle: const TextStyle(color: Color(0xFF6A5AE0)),
+                side: BorderSide.none,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8 * scaleFactor),
+                ),
+              ),
+            ),
+          ..._activeFilters.entries
+              .where((e) => e.value)
+              .map(
+                (filter) => Container(
+                  margin: EdgeInsets.only(right: 8 * scaleFactor),
+                  child: FilterChip(
+                    label: Text(
+                      filter.key,
+                      style: GoogleFonts.poppins(fontSize: 12 * scaleFactor),
+                    ),
+                    selected: true,
+                    onSelected:
+                        (selected) => setState(
+                          () => _activeFilters[filter.key] = selected,
+                        ),
+                    deleteIcon: Icon(
+                      Icons.close,
+                      size: 16 * scaleFactor,
+                      color: const Color(0xFF5EC9A9),
+                    ),
+                    onDeleted:
+                        () =>
+                            setState(() => _activeFilters[filter.key] = false),
+                    backgroundColor: const Color(0xFF5EC9A9).withOpacity(0.1),
+                    selectedColor: const Color(0xFF5EC9A9).withOpacity(0.2),
+                    labelStyle: const TextStyle(color: Color(0xFF5EC9A9)),
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8 * scaleFactor),
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductGrid(
+    BuildContext context,
+    bool isSmallScreen,
+    double scaleFactor,
+  ) {
+    return Expanded(
+      child: FutureBuilder<List<Product>>(
+        future: _productsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Center(
+              child: CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  const Color(0xFF6A5AE0),
+                ),
+                strokeWidth: 2,
+              ),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 48 * scaleFactor,
+                    color: const Color(0xFF64748B),
+                  ),
+                  SizedBox(height: 16 * scaleFactor),
+                  Text(
+                    "Something went wrong",
+                    style: GoogleFonts.poppins(
+                      fontSize: 16 * scaleFactor,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                  SizedBox(height: 8 * scaleFactor),
+                  Text(
+                    "Please try again later",
+                    style: GoogleFonts.poppins(
+                      fontSize: 14 * scaleFactor,
+                      color: const Color(0xFF94A3B8),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final products = snapshot.data ?? [];
+          if (products.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 48 * scaleFactor,
+                    color: const Color(0xFF64748B),
+                  ),
+                  SizedBox(height: 16 * scaleFactor),
+                  Text(
+                    "No products found",
+                    style: GoogleFonts.poppins(
+                      fontSize: 16 * scaleFactor,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                  SizedBox(height: 8 * scaleFactor),
+                  Text(
+                    "Try a different category",
+                    style: GoogleFonts.poppins(
+                      fontSize: 14 * scaleFactor,
+                      color: const Color(0xFF94A3B8),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return BlocBuilder<AuthBloc, AuthState>(
+            builder: (context, state) {
+              int? userId;
+              if (state is LoginSuccess) {
+                userId = state.user.id;
+              }
+
+              return GridView.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: isSmallScreen ? 2 : 2,
+                  mainAxisSpacing: 16 * scaleFactor,
+                  crossAxisSpacing: 16 * scaleFactor,
+                  childAspectRatio: isSmallScreen ? 0.65 : 0.7,
+                  mainAxisExtent: 280 * scaleFactor,
+                ),
+                itemCount: products.length,
+                itemBuilder: (context, i) {
+                  final product = products[i];
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (_) => ProductDetailScreen(productId: product.id),
+                        ),
+                      );
+                    },
+                    child: ProductCard(product: product, userId: userId ?? 0),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSearchResults(BuildContext context, double scaleFactor) {
+    return Padding(
+      padding: EdgeInsets.all(16 * scaleFactor),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Search Results",
+            style: GoogleFonts.poppins(
+              fontSize: 18 * scaleFactor,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF1E293B),
+            ),
+          ),
+          SizedBox(height: 16 * scaleFactor),
+          Expanded(
+            child: FutureBuilder<List<Product>>(
+              future: _productsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Center(
+                    child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        const Color(0xFF6A5AE0),
+                      ),
+                    ),
+                  );
+                }
+
+                if (snapshot.hasError || snapshot.data == null) {
+                  return Center(
+                    child: Text(
+                      "Error loading search results",
+                      style: GoogleFonts.poppins(
+                        color: const Color(0xFF64748B),
+                      ),
+                    ),
+                  );
+                }
+
+                final products = snapshot.data!;
+                if (products.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.search_off,
+                          size: 48 * scaleFactor,
+                          color: const Color(0xFF64748B),
+                        ),
+                        SizedBox(height: 16 * scaleFactor),
+                        Text(
+                          "No products found",
+                          style: GoogleFonts.poppins(
+                            fontSize: 16 * scaleFactor,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                        SizedBox(height: 8 * scaleFactor),
+                        Text(
+                          "Try different keywords",
+                          style: GoogleFonts.poppins(
+                            fontSize: 14 * scaleFactor,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  itemCount: products.length,
+                  itemBuilder: (context, index) {
+                    final product = products[index];
+                    return ListTile(
+                      leading: Container(
+                        width: 50 * scaleFactor,
+                        height: 50 * scaleFactor,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(8 * scaleFactor),
+                          image: DecorationImage(
+                            image: NetworkImage(
+                              product.image.isNotEmpty
+                                  ? product.image
+                                  : 'https://via.placeholder.com/50', // fallback image
+                            ),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        product.name,
+                        style: GoogleFonts.poppins(
+                          fontSize: 14 * scaleFactor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '\$${product.price.toStringAsFixed(2)}',
+                        style: GoogleFonts.poppins(
+                          fontSize: 14 * scaleFactor,
+                          color: const Color(0xFF6A5AE0),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder:
+                                (_) =>
+                                    ProductDetailScreen(productId: product.id),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

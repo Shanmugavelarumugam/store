@@ -23,7 +23,7 @@ class MyEcommerceApp extends StatelessWidget {
       routes: {
         AppRoutes.splash: (context) => const SplashScreen(),
         AppRoutes.home: (context) => const HomeScreen(),
-        AppRoutes.login: (context) => LoginScreen(),
+        AppRoutes.login: (context) => HomeScreen(),
         AppRoutes.signup: (context) => SignUpScreen(),
         AppRoutes.forgotPassword: (context) => ForgotPasswordScreen(),
         AppRoutes.otpVerification:

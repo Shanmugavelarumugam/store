@@ -1,31 +1,35 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart'; // import your UserModel
 
 class AuthRepository {
   final String baseUrl = 'http://192.168.1.5:3009/api/auth';
 
-  Future<void> requestOtp({required String email}) async {
+Future<void> requestOtp({required String email}) async {
     print('➡️ Requesting OTP for email: $email');
 
     final payload = {"email": email};
     print('📤 Request payload: $payload');
 
     final response = await http.post(
-      Uri.parse('$baseUrl/request-otp'),
+      Uri.parse('$baseUrl/forgot-password/request-otp'), // ✅ Correct endpoint
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(payload),
     );
 
     print('📥 Response => ${response.statusCode}: ${response.body}');
 
-    if (response.statusCode != 200) {
-      print('❌ OTP request failed');
-      throw Exception('❌ Failed to request OTP');
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      print('✅ OTP requested successfully: ${data['message']}');
     } else {
-      print('✅ OTP requested successfully for $email');
+      final data = jsonDecode(response.body);
+      print('❌ OTP request failed: ${data['error'] ?? 'Unknown error'}');
+      throw Exception(data['error'] ?? 'Failed to request OTP');
     }
   }
+
 
   Future<void> register({
     required String name,
@@ -90,4 +94,18 @@ class AuthRepository {
 
     return UserModel.fromJson(userJson, token);
   }
+
+  Future<void> saveUser(UserModel user) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('user_id', user.id);
+    await prefs.setString('user_name', user.name);
+    await prefs.setString('user_email', user.email);
+    if (user.phoneNumber != null) {
+      await prefs.setString('user_phone', user.phoneNumber!);
+    }
+    await prefs.setString('user_token', user.token);
+  }
+
+  
+
 }

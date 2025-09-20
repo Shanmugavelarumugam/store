@@ -11,34 +11,27 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({required this.repository}) : super(AuthInitial()) {
     on<RequestOtpEvent>(_onRequestOtp);
     on<RegisterEvent>(_onRegister);
-    on<LoginEvent>(_onLogin); // handle login
-        on<RestoreSessionEvent>(_onRestoreSession); // ✅ added
-
+    on<LoginEvent>(_onLogin);
+    on<RestoreSessionEvent>(_onRestoreSession);
+    on<LogoutEvent>(_onLogout); // ✅ handle logout
   }
 
-  Future<void> _onRequestOtp(
+Future<void> _onRequestOtp(
     RequestOtpEvent event,
     Emitter<AuthState> emit,
   ) async {
-    print('👉 RequestOtpEvent received for email: ${event.email}');
     emit(AuthLoading());
-
     try {
       await repository.requestOtp(email: event.email);
-      print('✅ OTP request successful for ${event.email}');
       emit(OtpRequestedSuccess());
     } catch (e) {
-      print('❌ OTP request failed for ${event.email}: $e');
       emit(AuthError(e.toString()));
     }
   }
 
-  Future<void> _onRegister(RegisterEvent event, Emitter<AuthState> emit) async {
-    print(
-      '👉 RegisterEvent received with name: ${event.name}, email: ${event.email}',
-    );
-    emit(AuthLoading());
 
+  Future<void> _onRegister(RegisterEvent event, Emitter<AuthState> emit) async {
+    emit(AuthLoading());
     try {
       await repository.register(
         name: event.name,
@@ -47,49 +40,57 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         phoneNumber: event.phoneNumber,
         otp: event.otp,
       );
-      print('✅ Register successful for ${event.email}');
       emit(RegisterSuccess());
     } catch (e) {
-      print('❌ Register failed for ${event.email}: $e');
       emit(AuthError(e.toString()));
     }
   }
 
-  Future<void> _onLogin(LoginEvent event, Emitter<AuthState> emit) async {
-    print('👉 LoginEvent received for emailOrPhone: ${event.emailOrPhone}');
+Future<void> _onLogin(LoginEvent event, Emitter<AuthState> emit) async {
     emit(AuthLoading());
-
     try {
       final user = await repository.login(
         emailOrPhone: event.emailOrPhone,
         password: event.password,
       );
 
-      // ✅ Save token & userId
+      // Save full user info
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', user.token);
       await prefs.setInt('user_id', user.id);
-
-      // ✅ Print them
-      print('✅ Login successful for ${event.emailOrPhone}');
-      print('👤 User ID: ${user.id}');
-      print('🔑 Token: ${user.token}');
+      await prefs.setString('user_name', user.name);
+      await prefs.setString('user_email', user.email);
+      if (user.phoneNumber != null) {
+        await prefs.setString('user_phone', user.phoneNumber!);
+      }
 
       emit(LoginSuccess(user));
     } catch (e) {
-      print('❌ Login failed for ${event.emailOrPhone}: $e');
       emit(AuthError(e.toString()));
     }
-  } Future<void> _onRestoreSession(
-      RestoreSessionEvent event, Emitter<AuthState> emit) async {
-    // ✅ restore saved user without login API
+  }
+
+
+  Future<void> _onRestoreSession(
+    RestoreSessionEvent event,
+    Emitter<AuthState> emit,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
     final user = UserModel(
       id: event.userId,
-      name: "Saved User", // you can fetch profile if needed
-      email: "",
+      name: prefs.getString('user_name') ?? 'Saved User',
+      email: prefs.getString('user_email') ?? '',
+      phoneNumber: prefs.getString('user_phone'),
       token: event.token,
     );
     emit(LoginSuccess(user));
   }
 
+
+  // ✅ New Logout handler
+  Future<void> _onLogout(LogoutEvent event, Emitter<AuthState> emit) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear(); // remove token and user info
+    emit(AuthInitial()); // reset state
+  }
 }

@@ -14,8 +14,9 @@ class BrandDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 360;
     final scaleFactor = screenWidth / 390;
+
+    print("📌 Building BrandDetailScreen for brandId: $brandId");
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -35,9 +36,11 @@ class BrandDetailScreen extends StatelessWidget {
       body: FutureBuilder(
         future: BrandRepository().getBrandById(brandId),
         builder: (context, snapshot) {
+          print("🔄 Brand FutureBuilder state: ${snapshot.connectionState}");
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const LoadingState(message: "Loading brand details...");
           } else if (snapshot.hasError) {
+            print("❌ Error loading brand: ${snapshot.error}");
             return ErrorState(
               message: "Failed to load brand details",
               onRetry:
@@ -50,8 +53,10 @@ class BrandDetailScreen extends StatelessWidget {
             );
           } else if (snapshot.hasData) {
             final brand = snapshot.data!;
+            print("✅ Brand loaded: ${brand.name}");
             return _buildBrandContent(brand, scaleFactor, context);
           }
+          print("⚠️ No brand data found");
           return const ErrorState(message: "Brand not found");
         },
       ),
@@ -63,9 +68,11 @@ class BrandDetailScreen extends StatelessWidget {
     double scaleFactor,
     BuildContext context,
   ) {
+    print("📦 Building brand content for: ${brand.name}");
+
     return CustomScrollView(
       slivers: [
-        // Brand Header Section
+        // Brand Header
         SliverToBoxAdapter(
           child: Container(
             margin: EdgeInsets.all(16 * scaleFactor),
@@ -86,8 +93,8 @@ class BrandDetailScreen extends StatelessWidget {
               children: [
                 // Brand Logo
                 Container(
-                  width: 80 * scaleFactor,
-                  height: 80 * scaleFactor,
+                  width: 100 * scaleFactor,
+                  height: 100 * scaleFactor,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
                     color: Colors.white,
@@ -102,13 +109,10 @@ class BrandDetailScreen extends StatelessWidget {
                       image: NetworkImage(brand.logo),
                       fit: BoxFit.contain,
                       onError:
-                          (_, __) => Container(
-                            color: const Color(0xFFF1F5F9),
-                            child: Icon(
-                              Icons.business_rounded,
-                              size: 40 * scaleFactor,
-                              color: const Color(0xFF64748B),
-                            ),
+                          (_, __) => const Icon(
+                            Icons.business_rounded,
+                            size: 40,
+                            color: Color(0xFF64748B),
                           ),
                     ),
                   ),
@@ -139,51 +143,48 @@ class BrandDetailScreen extends StatelessWidget {
                 ),
                 SizedBox(height: 16 * scaleFactor),
 
-                // Action Buttons
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildActionButton(
-                      Icons.share_rounded,
-                      "Share",
-                      scaleFactor,
-                      () => _shareBrand(context, brand),
-                    ),
-                    _buildActionButton(
-                      Icons.delete_rounded,
-                      "Delete",
-                      scaleFactor,
-                      () => _deleteBrand(context, brand),
-                    ),
-                  ],
+                // Share Button
+                Center(
+                  child: _buildShareButton(
+                    scaleFactor,
+                    () => _shareBrand(context, brand),
+                  ),
                 ),
               ],
             ),
           ),
         ),
 
-        // Products Section Header
+        // Products Header
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 20 * scaleFactor,
               vertical: 16 * scaleFactor,
             ),
-            child: Text(
-              "Products by ${brand.name}",
-              style: GoogleFonts.poppins(
-                fontSize: 18 * scaleFactor,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF1E293B),
-              ),
+            child: Row(
+              children: [
+                Text(
+                  "Products by ${brand.name}",
+                  style: GoogleFonts.poppins(
+                    fontSize: 18 * scaleFactor,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+                const Spacer(),
+              ],
             ),
           ),
         ),
 
-        // Products Grid
+        // Products Grid or Empty State
         FutureBuilder<List<Product>>(
           future: BrandRepository().getProductsByBrand(brandId),
           builder: (context, snapshot) {
+            print(
+              "🔄 Products FutureBuilder state: ${snapshot.connectionState}",
+            );
             if (snapshot.connectionState == ConnectionState.waiting) {
               return SliverToBoxAdapter(
                 child: Padding(
@@ -192,6 +193,7 @@ class BrandDetailScreen extends StatelessWidget {
                 ),
               );
             } else if (snapshot.hasError) {
+              print("❌ Error loading products: ${snapshot.error}");
               return SliverToBoxAdapter(
                 child: ErrorState(
                   message: "Failed to load products",
@@ -205,31 +207,46 @@ class BrandDetailScreen extends StatelessWidget {
                       ),
                 ),
               );
-            } else if (snapshot.hasData && snapshot.data!.isEmpty) {
-              return SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(40 * scaleFactor),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.inventory_2_rounded,
-                        size: 60 * scaleFactor,
-                        color: const Color(0xFFCBD5E1),
-                      ),
-                      SizedBox(height: 16 * scaleFactor),
-                      Text(
-                        "No products found",
-                        style: GoogleFonts.poppins(
-                          fontSize: 16 * scaleFactor,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
             } else if (snapshot.hasData) {
               final products = snapshot.data!;
+              print(
+                "✅ Loaded ${products.length} products for brand: ${brand.name}",
+              );
+              if (products.isEmpty) {
+                print("⚠️ No products found for brand: ${brand.name}");
+                return SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(40 * scaleFactor),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.inventory_2_rounded,
+                          size: 60 * scaleFactor,
+                          color: const Color(0xFFCBD5E1),
+                        ),
+                        SizedBox(height: 16 * scaleFactor),
+                        Text(
+                          "No products found",
+                          style: GoogleFonts.poppins(
+                            fontSize: 16 * scaleFactor,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                        SizedBox(height: 8 * scaleFactor),
+                        Text(
+                          "Check back later for new arrivals",
+                          style: GoogleFonts.poppins(
+                            fontSize: 14 * scaleFactor,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              // ✅ Products Grid
               return SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: 16 * scaleFactor),
                 sliver: SliverGrid(
@@ -237,9 +254,10 @@ class BrandDetailScreen extends StatelessWidget {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12 * scaleFactor,
                     mainAxisSpacing: 12 * scaleFactor,
-                    childAspectRatio: 0.75,
+                    childAspectRatio: 0.72,
                   ),
                   delegate: SliverChildBuilderDelegate((context, index) {
+                    print("🛒 Building product card: ${products[index].name}");
                     return ProductCard(
                       product: products[index],
                       scaleFactor: scaleFactor,
@@ -248,6 +266,7 @@ class BrandDetailScreen extends StatelessWidget {
                 ),
               );
             }
+            print("⚠️ No product snapshot data");
             return const SliverToBoxAdapter(child: SizedBox.shrink());
           },
         ),
@@ -258,33 +277,22 @@ class BrandDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButton(
-    IconData icon,
-    String label,
-    double scaleFactor,
-    VoidCallback onPressed,
-  ) {
+  Widget _buildShareButton(double scaleFactor, VoidCallback onPressed) {
     return ElevatedButton.icon(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor:
-            label == "Delete"
-                ? const Color(0xFFFF4757).withOpacity(0.1)
-                : const Color(0xFF6A5AE0).withOpacity(0.1),
-        foregroundColor:
-            label == "Delete"
-                ? const Color(0xFFFF4757)
-                : const Color(0xFF6A5AE0),
+        backgroundColor: const Color(0xFF6A5AE0).withOpacity(0.1),
+        foregroundColor: const Color(0xFF6A5AE0),
         padding: EdgeInsets.symmetric(
-          horizontal: 16 * scaleFactor,
-          vertical: 10 * scaleFactor,
+          horizontal: 20 * scaleFactor,
+          vertical: 12 * scaleFactor,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         elevation: 0,
       ),
-      icon: Icon(icon, size: 18 * scaleFactor),
+      icon: Icon(Icons.share_rounded, size: 18 * scaleFactor),
       label: Text(
-        label,
+        "Share Brand",
         style: GoogleFonts.poppins(
           fontSize: 14 * scaleFactor,
           fontWeight: FontWeight.w500,
@@ -294,71 +302,13 @@ class BrandDetailScreen extends StatelessWidget {
   }
 
   void _shareBrand(BuildContext context, Brand brand) {
-    // Implement share functionality
+    print("📤 Sharing brand: ${brand.name}");
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text("Sharing ${brand.name}", style: GoogleFonts.poppins()),
         backgroundColor: const Color(0xFF6A5AE0),
+        duration: const Duration(seconds: 2),
       ),
     );
-  }
-
-  void _deleteBrand(BuildContext context, Brand brand) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text(
-              "Delete Brand",
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-            ),
-            content: Text(
-              "Are you sure you want to delete ${brand.name}? This action cannot be undone.",
-              style: GoogleFonts.poppins(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(
-                  "Cancel",
-                  style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF4757),
-                ),
-                child: Text("Delete", style: GoogleFonts.poppins()),
-              ),
-            ],
-          ),
-    );
-
-    if (confirmed == true) {
-      try {
-        await BrandRepository().deleteBrand(brand.id);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "${brand.name} deleted successfully",
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: const Color(0xFF00B894),
-          ),
-        );
-        Navigator.pop(context);
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "Failed to delete brand: $e",
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: const Color(0xFFFF4757),
-          ),
-        );
-      }
-    }
   }
 }

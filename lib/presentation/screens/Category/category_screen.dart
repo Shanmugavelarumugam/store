@@ -1,13 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:store/presentation/screens/Category/Clothing/clothing_screen.dart';
 import 'package:store/presentation/screens/Category/Electronics/electronics_screen.dart';
+import 'package:store/presentation/screens/Category/beauty/beauty_screen.dart';
+import 'package:store/presentation/screens/Category/category_detail_screen.dart';
+import 'package:store/presentation/screens/Category/sports/sports_screen.dart';
 
-class CategoryScreen extends StatelessWidget {
+class CategoryScreen extends StatefulWidget {
   final double scaleFactor;
   const CategoryScreen({super.key, required this.scaleFactor});
 
   @override
+  State<CategoryScreen> createState() => _CategoryScreenState();
+}
+
+class _CategoryScreenState extends State<CategoryScreen> {
+  String userName = 'Guest User';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final name = prefs.getString('user_name');
+
+    setState(() {
+      if (name != null && name.isNotEmpty) userName = name;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final scaleFactor = widget.scaleFactor;
+
     final categories = [
       {
         'name': 'Electronics',
@@ -49,6 +78,16 @@ class CategoryScreen extends StatelessWidget {
         'icon': Icons.local_grocery_store_rounded,
         'gradient': const [Color(0xFFFFA726), Color(0xFFFFCC80)],
       },
+      {
+        'name': 'Furniture',
+        'icon': Icons.chair_rounded,
+        'gradient': const [Color(0xFF8B4513), Color(0xFFA0522D)],
+      },
+      {
+        'name': 'Accessories',
+        'icon': Icons.watch_rounded,
+        'gradient': const [Color(0xFF9C27B0), Color(0xFFBA68C8)],
+      },
     ];
 
     return Scaffold(
@@ -56,31 +95,33 @@ class CategoryScreen extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(20.0 * scaleFactor),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(context),
-              SizedBox(height: 28 * scaleFactor),
-              Text(
-                'Categories',
-                style: GoogleFonts.poppins(
-                  fontSize: 26 * scaleFactor,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1A1A1A),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(scaleFactor),
+                SizedBox(height: 28 * scaleFactor),
+                Text(
+                  'Categories',
+                  style: GoogleFonts.poppins(
+                    fontSize: 26 * scaleFactor,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1A1A1A),
+                  ),
                 ),
-              ),
-              SizedBox(height: 6 * scaleFactor),
-              Text(
-                'Browse by category',
-                style: GoogleFonts.poppins(
-                  fontSize: 13 * scaleFactor,
-                  color: const Color(0xFF888888),
+                SizedBox(height: 6 * scaleFactor),
+                Text(
+                  'Browse by category',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13 * scaleFactor,
+                    color: const Color(0xFF888888),
+                  ),
                 ),
-              ),
-              SizedBox(height: 22 * scaleFactor),
-              Expanded(
-                child: GridView.builder(
-                  physics: const BouncingScrollPhysics(),
+                SizedBox(height: 22 * scaleFactor),
+                GridView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  shrinkWrap: true,
                   itemCount: categories.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -95,15 +136,15 @@ class CategoryScreen extends StatelessWidget {
                     );
                   },
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(double scaleFactor) {
     return Row(
       children: [
         Container(
@@ -132,7 +173,7 @@ class CategoryScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                'Alex Morgan',
+                userName,
                 style: GoogleFonts.poppins(
                   fontSize: 16 * scaleFactor,
                   fontWeight: FontWeight.w600,
@@ -188,21 +229,50 @@ class _CategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(24 * scaleFactor),
-      onTap: () {
+onTap: () {
         final name = category['name'] as String;
 
-        if (name == 'Electronics') {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ElectronicsScreen()),
-          );
-        } else {
-          // For now, show a message until those screens are added
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$name page is not available yet')),
-          );
+        Widget destination;
+
+        switch (name) {
+          case 'Electronics':
+            destination = ElectronicsScreen(category: name);
+            break;
+          case 'Clothing':
+            destination = ClothingScreen(category: name);
+            break;
+          // case 'Home & Kitchen':
+          //   destination = HomeKitchenScreen(category: name);
+          //   break;
+          case 'Beauty':
+            destination = BeautyScreen(category: name);
+            break;
+          case 'Sports':
+            destination = SportsScreen(category: name);
+            break;
+          // case 'Books':
+          //   destination = BooksScreen(category: name);
+          //   break;
+          // case 'Toys':
+          //   destination = ToysScreen(category: name);
+          //   break;
+          // case 'Grocery':
+          //   destination = GroceryScreen(category: name);
+          //   break;
+          // case 'Furniture':
+          //   destination = FurnitureScreen(category: name);
+          //   break;
+          // case 'Accessories':
+          //   destination = AccessoriesScreen(category: name);
+          //   break;
+          default:
+            destination = CategoryDetailScreen(category: name);
         }
+
+        Navigator.push(context, MaterialPageRoute(builder: (_) => destination));
       },
+
+
       child: Ink(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24 * scaleFactor),

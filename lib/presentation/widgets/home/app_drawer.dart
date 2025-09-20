@@ -7,6 +7,10 @@ import 'package:store/presentation/screens/wishlist/wishlist_screen.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'drawer_widgets.dart';
+import 'package:store/routes/app_routes.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:store/bloc/auth/auth_bloc.dart';
+import 'package:store/bloc/auth/auth_event.dart';
 
 class AppDrawer extends StatefulWidget {
   const AppDrawer({super.key});
@@ -19,10 +23,24 @@ class _AppDrawerState extends State<AppDrawer> {
   int wishlistCount = 0;
   List<int> wishlistIds = [];
 
+  String userName = '';
+  String userEmail = '';
+  String? userPhone;
+
   @override
   void initState() {
     super.initState();
     _loadWishlist();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      userName = prefs.getString('user_name') ?? '';
+      userEmail = prefs.getString('user_email') ?? '';
+      userPhone = prefs.getString('user_phone');
+    });
   }
 
   Future<void> _loadWishlist() async {
@@ -38,7 +56,6 @@ class _AppDrawerState extends State<AppDrawer> {
     }
   }
 
-
   Future<void> _toggleWishlist(int productId) async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getInt("user_id");
@@ -51,7 +68,43 @@ class _AppDrawerState extends State<AppDrawer> {
       await repo.addToWishlist(userId, productId);
     }
 
-    await _loadWishlist(); // refresh badge and local list
+    await _loadWishlist();
+  }
+
+  Future<void> _logout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder:
+          (_) => AlertDialog(
+            title: const Text('Logout'),
+            content: const Text('Are you sure you want to logout?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Logout'),
+              ),
+            ],
+          ),
+    );
+
+    if (confirm == true) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear(); // clear all saved data
+
+      // Notify AuthBloc
+      context.read<AuthBloc>().add(LogoutEvent());
+
+      // Navigate to login screen and remove all previous routes
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.login,
+        (route) => false,
+      );
+    }
   }
 
   @override
@@ -128,7 +181,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   ),
                   SizedBox(height: 4 * scaleFactor),
                   Text(
-                    'Alex Johnson',
+                    userName.isNotEmpty ? userName : 'Guest User',
                     style: GoogleFonts.poppins(
                       color: Colors.white,
                       fontSize: 18 * scaleFactor,
@@ -144,33 +197,39 @@ class _AppDrawerState extends State<AppDrawer> {
                         color: Colors.white,
                       ),
                       SizedBox(width: 6 * scaleFactor),
-                      Text(
-                        'alex.johnson@email.com',
-                        style: GoogleFonts.poppins(
-                          color: Colors.white.withOpacity(0.9),
-                          fontSize: 12 * scaleFactor,
+                      Flexible(
+                        child: Text(
+                          userEmail.isNotEmpty
+                              ? userEmail
+                              : 'guest@example.com',
+                          style: GoogleFonts.poppins(
+                            color: Colors.white.withOpacity(0.9),
+                            fontSize: 12 * scaleFactor,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                   SizedBox(height: 6 * scaleFactor),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.phone_outlined,
-                        size: 16 * scaleFactor,
-                        color: Colors.white,
-                      ),
-                      SizedBox(width: 6 * scaleFactor),
-                      Text(
-                        '+1 234 567 890',
-                        style: GoogleFonts.poppins(
-                          color: Colors.white.withOpacity(0.9),
-                          fontSize: 12 * scaleFactor,
+                  if (userPhone != null)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.phone_outlined,
+                          size: 16 * scaleFactor,
+                          color: Colors.white,
                         ),
-                      ),
-                    ],
-                  ),
+                        SizedBox(width: 6 * scaleFactor),
+                        Text(
+                          userPhone!,
+                          style: GoogleFonts.poppins(
+                            color: Colors.white.withOpacity(0.9),
+                            fontSize: 12 * scaleFactor,
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -207,7 +266,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   scaleFactor: scaleFactor,
                   onTap: () {},
                 ),
-             DrawerMenuItem(
+                DrawerMenuItem(
                   icon: Iconsax.heart,
                   title: 'Wishlist',
                   scaleFactor: scaleFactor,
@@ -216,19 +275,10 @@ class _AppDrawerState extends State<AppDrawer> {
                     Navigator.pop(context);
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder:
-                            (_) =>
-                                const WishlistScreen(), // no need to pass userId
-                      ),
-                    ).then((_) {
-                      _loadWishlist(); // refresh badge after returning
-                    });
+                      MaterialPageRoute(builder: (_) => const WishlistScreen()),
+                    ).then((_) => _loadWishlist());
                   },
                 ),
-
-
-
                 DrawerMenuItem(
                   icon: Iconsax.notification,
                   title: 'Notifications',
@@ -258,8 +308,16 @@ class _AppDrawerState extends State<AppDrawer> {
                   title: 'Logout',
                   scaleFactor: scaleFactor,
                   isLogout: true,
-                  onTap: () {},
+                  onTap: () {
+                    context.read<AuthBloc>().add(LogoutEvent());
+                    Navigator.pushNamedAndRemoveUntil(
+                      context,
+                      AppRoutes.login,
+                      (route) => false,
+                    );
+                  },
                 ),
+
                 SizedBox(height: 30 * scaleFactor),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,

@@ -47,3 +47,9 @@ class RestoreSessionEvent extends AuthEvent {
   final int userId;
   RestoreSessionEvent({required this.token, required this.userId});
 }
+// ✅ Add this at the bottom of your AuthEvent definitions
+class LogoutEvent extends AuthEvent {
+  @override
+  List<Object?> get props => [];
+}
+

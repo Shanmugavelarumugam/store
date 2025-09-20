@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:store/bloc/auth/auth_bloc.dart';
+import 'package:store/bloc/auth/auth_state.dart';
+import 'package:store/bloc/cart/cart_bloc.dart';
+import 'package:store/bloc/cart/cart_event.dart';
 import 'package:store/bloc/wishlist/wishlist_bloc.dart';
 import 'package:store/bloc/wishlist/wishlist_event.dart';
 import 'package:store/bloc/wishlist/wishlist_state.dart';
@@ -19,7 +23,7 @@ class WishlistScreen extends StatefulWidget {
 
 class _WishlistScreenState extends State<WishlistScreen> {
   int? _userId;
-  String? _lastAction; // Track the last action performed
+  String? _lastAction;
 
   @override
   void initState() {
@@ -45,25 +49,23 @@ class _WishlistScreenState extends State<WishlistScreen> {
         appBar: _buildAppBar(),
         body: BlocConsumer<WishlistBloc, WishlistState>(
           listener: (context, state) {
-            // Only show success message for specific actions, not every reload
             if (state is WishlistLoaded && _lastAction != null) {
               String message = "Wishlist updated successfully";
               if (_lastAction == 'remove') {
                 message = "Item removed from wishlist";
               } else if (_lastAction == 'clear') {
                 message = "Wishlist cleared successfully";
+              } else if (_lastAction == 'add_to_cart') {
+                message = "Item added to cart";
               }
               _showSnackBar(context, message, true);
-              _lastAction = null; // Reset action
+              _lastAction = null;
             } else if (state is WishlistError) {
               _showSnackBar(context, state.message, false);
               _lastAction = null;
             }
           },
-          buildWhen: (previous, current) {
-            // Always rebuild when state changes
-            return true;
-          },
+          buildWhen: (previous, current) => true,
           builder: (context, state) {
             if (state is WishlistLoading) return _buildLoadingState();
             if (state is WishlistError) return _buildErrorState(state.message);
@@ -80,71 +82,93 @@ class _WishlistScreenState extends State<WishlistScreen> {
   }
 
   AppBar _buildAppBar() => AppBar(
-    title: _appBarTitle("My Wishlist"),
+    automaticallyImplyLeading: false,
     backgroundColor: Colors.white,
     elevation: 0,
-    centerTitle: true,
-    iconTheme: const IconThemeData(color: Color(0xFF6A5AE0)),
-    leading: IconButton(
-      icon: const Icon(
-        Iconsax.arrow_left_2,
-        size: 24,
-        color: Color(0xFF6A5AE0),
-      ),
-      onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.home),
+    title: Row(
+      children: [
+        Container(
+          height: 40,
+          width: 40,
+          decoration: BoxDecoration(
+            color: const Color(0xFF6A5AE0).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: IconButton(
+            icon: const Icon(
+              Iconsax.arrow_left_2,
+              size: 20,
+              color: Color(0xFF6A5AE0),
+            ),
+            onPressed:
+                () => Navigator.pushReplacementNamed(context, AppRoutes.home),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Text(
+          "My Wishlist",
+          style: GoogleFonts.poppins(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF1A1A1A),
+          ),
+        ),
+      ],
     ),
     actions: [
       BlocBuilder<WishlistBloc, WishlistState>(
         builder: (context, state) {
           final hasItems = state is WishlistLoaded && state.wishlist.isNotEmpty;
-          return IconButton(
-            icon: Icon(
-              Iconsax.trash,
-              color: hasItems ? const Color(0xFFFF6B6B) : Colors.grey[400],
-              size: 24,
+          return Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Container(
+              height: 40,
+              width: 40,
+              decoration: BoxDecoration(
+                color:
+                    hasItems
+                        ? const Color(0xFFFF6B6B).withOpacity(0.1)
+                        : Colors.grey.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: IconButton(
+                icon: Icon(
+                  Iconsax.trash,
+                  color: hasItems ? const Color(0xFFFF6B6B) : Colors.grey[400],
+                  size: 20,
+                ),
+                onPressed:
+                    hasItems
+                        ? () => _showClearConfirmationDialog(context)
+                        : null,
+              ),
             ),
-            onPressed:
-                hasItems ? () => _showClearConfirmationDialog(context) : null,
           );
         },
       ),
     ],
   );
 
-  Text _appBarTitle(String text) => Text(
-    text,
-    style: GoogleFonts.poppins(
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      color: const Color(0xFF1A1A1A),
-    ),
-  );
-
-  Widget _buildLoadingState() => ListView.builder(
+  Widget _buildLoadingState() => GridView.builder(
     padding: const EdgeInsets.all(20),
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      crossAxisSpacing: 16,
+      mainAxisSpacing: 16,
+      childAspectRatio: 0.7,
+    ),
     itemCount: 4,
     itemBuilder:
         (_, __) => Shimmer.fromColors(
           baseColor: Colors.grey.shade300,
           highlightColor: Colors.grey.shade100,
-          child: _shimmerItem(),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
         ),
-  );
-
-  Widget _shimmerItem() => Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    height: 140,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withOpacity(0.05),
-          blurRadius: 10,
-          offset: const Offset(0, 4),
-        ),
-      ],
-    ),
   );
 
   Widget _buildEmptyState() => _buildStatePlaceholder(
@@ -178,94 +202,129 @@ class _WishlistScreenState extends State<WishlistScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _buildCircleIcon(icon, color, 120),
+          Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(icon, size: 60, color: const Color(0xFF6A5AE0)),
+          ),
           const SizedBox(height: 24),
           Text(
             title,
             style: GoogleFonts.poppins(
               fontSize: 20,
               fontWeight: FontWeight.w600,
+              color: const Color(0xFF1A1A1A),
             ),
           ),
           const SizedBox(height: 12),
           Text(
             subtitle,
+            textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
               fontSize: 14,
               color: const Color(0xFF666666),
             ),
           ),
           const SizedBox(height: 32),
-          _primaryButton(buttonText, onPressed),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: onPressed,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6A5AE0),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 0,
+              ),
+              child: Text(
+                buttonText,
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     ),
   );
 
   Widget _buildWishlistItems(List<dynamic> wishlist) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      itemCount: wishlist.length + 1, // +1 for header
-      itemBuilder: (_, index) {
-        if (index == 0) return _wishlistHeader(wishlist.length);
-        final item = wishlist[index - 1]["product"];
-        final productId = item["id"];
-        return _wishlistItem(item, productId); // pass productId for ValueKey
-      },
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Text(
+                "Your Wishlist",
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF6A5AE0).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  "${wishlist.length} ${wishlist.length == 1 ? 'item' : 'items'}",
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF6A5AE0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 30,
+              mainAxisSpacing: 16,
+              childAspectRatio:
+                  MediaQuery.of(context).size.width > 400 ? 0.72 : 0.7,
+            ),
+            itemCount: wishlist.length,
+            itemBuilder: (_, index) {
+              final item = wishlist[index]["product"];
+              final productId = item["id"];
+              return _wishlistItem(item, productId);
+            },
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _wishlistHeader(int count) => Column(
-    children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Text(
-              "Your Wishlist",
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF6A5AE0).withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                "$count ${count == 1 ? 'item' : 'items'}",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF6A5AE0),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 16), // <-- Added spacing here
-    ],
-  );
-
   Widget _wishlistItem(Map<String, dynamic> item, int productId) {
-    return AnimatedContainer(
-      key: ValueKey(productId), // ensures Flutter detects change
-      duration: const Duration(milliseconds: 300),
-      margin: const EdgeInsets.only(bottom: 16),
+    return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -279,143 +338,259 @@ class _WishlistScreenState extends State<WishlistScreen> {
       ),
       child: Stack(
         children: [
-          Row(children: [_productImage(item["image"]), _productDetails(item)]),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Product Image
+              Container(
+                height: 140,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                  ),
+                  image: DecorationImage(
+                    image: NetworkImage(item["image"]),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+
+              // Product Details
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item["name"],
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "₹${item["price"].toStringAsFixed(2)}",
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF6A5AE0),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Iconsax.star1, size: 14, color: Colors.amber[400]),
+                        const SizedBox(width: 4),
+                        Text(
+                          "4.5 (128)",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: const Color(0xFF666666),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // Action Buttons
           Positioned(
-            top: 40,
+            top: 8,
             right: 8,
-            child: _iconButton(Iconsax.heart_remove, Colors.red[400]!, () {
-              _lastAction = 'remove';
-              context.read<WishlistBloc>().add(
-                RemoveWishlistItem(_userId!, productId),
-              );
-            }),
+            child: Column(
+              children: [
+                // Remove from wishlist button
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: IconButton(
+                    icon: Icon(
+                      Iconsax.heart_remove,
+                      size: 16,
+                      color: Colors.red[400],
+                    ),
+                    onPressed: () {
+                      _lastAction = 'remove';
+                      context.read<WishlistBloc>().add(
+                        RemoveWishlistItem(_userId!, productId),
+                      );
+                    },
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Add to cart button
+                // Add inside Positioned > Column > Add to cart button
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: BlocBuilder<AuthBloc, AuthState>(
+                    builder: (context, state) {
+                      final user = state is LoginSuccess ? state.user : null;
+                      return IconButton(
+                        icon: Icon(
+                          Iconsax.shopping_cart,
+                          size: 16,
+                          color: const Color(0xFF6A5AE0),
+                        ),
+                        onPressed: () {
+                          if (user == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("⚠ Please log in first"),
+                              ),
+                            );
+                            return;
+                          }
+
+                          _lastAction = 'add_to_cart';
+                          context.read<CartBloc>().add(
+                            AddToCartEvent(user.id, productId, 1),
+                          );
+
+                          _showSnackBar(context, "✅ Added to cart", true);
+                        },
+                        padding: EdgeInsets.zero,
+                      );
+                    },
+                  ),
+                ),
+
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _productImage(String imageUrl) => Container(
-    width: 120,
-    height: 120,
-    decoration: BoxDecoration(
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(20),
-        bottomLeft: Radius.circular(20),
-      ),
-      image: DecorationImage(image: NetworkImage(imageUrl), fit: BoxFit.cover),
-    ),
-  );
-
-  Widget _productDetails(Map<String, dynamic> item) => Expanded(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            item["name"],
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            "₹${item["price"].toStringAsFixed(2)}",
-            style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF6A5AE0),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Iconsax.star1, size: 16, color: Colors.amber[400]),
-              const SizedBox(width: 4),
-              Text(
-                "4.5 (128 reviews)",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: const Color(0xFF666666),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _iconButton(IconData icon, Color color, VoidCallback onPressed) =>
-      Container(
-        width: 36,
-        height: 36,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: IconButton(
-          icon: Icon(icon, color: color, size: 20),
-          onPressed: onPressed,
-        ),
-      );
-
-  Widget _buildCircleIcon(IconData icon, Color color, double size) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    child: Icon(icon, size: size / 2, color: color.withOpacity(0.7)),
-  );
-
-  Widget _primaryButton(String text, VoidCallback onPressed) => ElevatedButton(
-    onPressed: onPressed,
-    style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFF6A5AE0),
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 2,
-    ),
-    child: Text(
-      text,
-      style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w600),
-    ),
-  );
-
   void _showClearConfirmationDialog(BuildContext context) {
     showDialog(
       context: context,
       builder:
-          (_) => AlertDialog(
-            title: const Text("Clear Wishlist?"),
-            content: const Text(
-              "Are you sure you want to remove all items from your wishlist?",
+          (_) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Cancel"),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF6B6B).withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Iconsax.trash,
+                      size: 30,
+                      color: const Color(0xFFFF6B6B),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    "Clear Wishlist?",
+                    style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Are you sure you want to remove all items from your wishlist?",
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      color: const Color(0xFF666666),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            side: BorderSide(color: Colors.grey.shade300),
+                          ),
+                          child: Text(
+                            "Cancel",
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFF666666),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _lastAction = 'clear';
+                            context.read<WishlistBloc>().add(
+                              ClearWishlist(_userId!),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF6B6B),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: Text(
+                            "Clear All",
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _lastAction = 'clear'; // Set action before triggering
-                  context.read<WishlistBloc>().add(ClearWishlist(_userId!));
-                },
-                child: const Text("Clear All"),
-              ),
-            ],
+            ),
           ),
     );
   }
@@ -428,6 +603,8 @@ class _WishlistScreenState extends State<WishlistScreen> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 2),
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
     );
   }
@@ -435,7 +612,29 @@ class _WishlistScreenState extends State<WishlistScreen> {
 
 class _LoadingIndicator extends StatelessWidget {
   const _LoadingIndicator();
+
   @override
-  Widget build(BuildContext context) =>
-      const Center(child: CircularProgressIndicator());
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF8F9FA),
+    body: Center(
+      child: Container(
+        width: 60,
+        height: 60,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: const CircularProgressIndicator(
+          valueColor: AlwaysStoppedAnimation(Color(0xFF6A5AE0)),
+        ),
+      ),
+    ),
+  );
 }

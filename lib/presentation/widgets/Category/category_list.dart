@@ -97,20 +97,26 @@ class CategoryList extends StatelessWidget {
 
   IconData _getIconForCategory(String categoryName) {
     switch (categoryName) {
-      case 'Laptops':
-        return Icons.laptop;
-      case 'Smartphones':
+      case 'Mobiles & Accessories':
         return Icons.smartphone;
-      case 'Smart Watches':
-        return Icons.watch;
-      case 'Headphones':
+      case 'Laptops & Accessories':
+        return Icons.laptop;
+      case 'Computers & Components':
+        return Icons.desktop_mac;
+      case 'Audio & Wearables':
         return Icons.headphones;
-      case 'Cameras':
+      case 'Cameras & Photography':
         return Icons.camera_alt;
+      case 'TVs & Home Entertainment':
+        return Icons.tv;
       case 'Gaming':
         return Icons.sports_esports;
-      case 'PS':
-        return Icons.videogame_asset;
+      case 'Home Appliances':
+        return Icons.kitchen;
+      case 'Networking & Smart Devices':
+        return Icons.router;
+      case 'Electronic Accessories':
+        return Icons.devices_other;
       default:
         return Icons.category;
     }

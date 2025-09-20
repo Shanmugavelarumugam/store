@@ -20,7 +20,16 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  static const _buttonColor = Colors.blue;
+  // Modern color palette
+  static const Color primaryColor = Color(0xFF6A5AE0);
+  static const Color accentColor = Color(0xFF8B78FF);
+  static const Color backgroundColor = Color(0xFFF8FAFC);
+  static const Color surfaceColor = Colors.white;
+  static const Color textPrimary = Color(0xFF1E293B);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color errorColor = Color(0xFFFF4757);
+  static const Color successColor = Color(0xFF5EC9A9);
+  static const Color borderColor = Color(0xFFE2E8F0);
 
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
@@ -59,9 +68,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
           emailNotVerified = false;
           otpError = false;
         });
-        print(
-          '🔹 Email changed, showVerifyButton=$showVerifyButton, reset OTP state',
-        );
       }
     });
   }
@@ -85,7 +91,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (otpCooldown <= 0) {
         timer.cancel();
         setState(() {});
-        print('🔹 OTP cooldown finished');
       } else {
         setState(() => otpCooldown--);
       }
@@ -105,10 +110,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (!showOtpField) emailNotVerified = true;
     });
 
-    print(
-      '🔹 Validation => nameError: $nameError, phoneError: $phoneError, emailError: $emailError, passwordError: $passwordError, confirmPasswordError: $confirmPasswordError, otpError: $otpError, emailNotVerified: $emailNotVerified',
-    );
-
     if (nameError ||
         phoneError ||
         emailError ||
@@ -116,11 +117,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
         confirmPasswordError ||
         otpError ||
         emailNotVerified) {
-      print('❌ SignUp blocked due to validation errors');
       return;
     }
 
-    print('➡️ Triggering RegisterEvent');
     context.read<AuthBloc>().add(
       RegisterEvent(
         name: nameController.text.trim(),
@@ -136,14 +135,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final scaleFactor = size.width / 390;
+    final isSmallScreen = size.width < 350;
 
-    return AuthScaffold(
-      child: BlocConsumer<AuthBloc, AuthState>(
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
-          print('🔹 AuthBloc state changed: $state');
-
           if (state is OtpRequestedSuccess) {
-            print('✅ OTP requested successfully');
             setState(() {
               showOtpField = true;
               isSendingOtp = false;
@@ -152,217 +150,798 @@ class _SignUpScreenState extends State<SignUpScreen> {
             });
             startOtpCooldown();
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("OTP sent. Check your email.")),
+              SnackBar(
+                content: const Text("OTP sent. Check your email."),
+                backgroundColor: successColor,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             );
           }
 
           if (state is RegisterSuccess) {
-            print('✅ Registration successful, navigating to login');
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Registration successful")),
+              SnackBar(
+                content: const Text("Registration successful"),
+                backgroundColor: successColor,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             );
             Navigator.pushReplacementNamed(context, AppRoutes.login);
           }
 
           if (state is AuthError) {
             setState(() => isSendingOtp = false);
-            print('❌ AuthError: ${state.message}');
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.message)));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: errorColor,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            );
           }
         },
         builder: (context, state) {
           final isLoading = state is AuthLoading;
 
-          return SingleChildScrollView(
-            padding: EdgeInsets.all(16 * scaleFactor),
-            child: AuthCard(
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: isSmallScreen ? 20 : 32,
+                vertical: 16,
+              ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AuthTitle(title: "Sign Up", scaleFactor: scaleFactor),
-                  SizedBox(height: 30 * scaleFactor),
-                  CustomTextField(
-                    label: "Full Name",
-                    icon: Icons.person_outline,
-                    scaleFactor: scaleFactor,
-                    controller: nameController,
-                    borderColor: nameError ? Colors.red : Colors.grey,
-                    errorText: nameError ? "Please enter your name" : null,
-                  ),
-                  SizedBox(height: 16 * scaleFactor),
-                  CustomTextField(
-                    label: "Phone Number",
-                    icon: Icons.phone_outlined,
-                    scaleFactor: scaleFactor,
-                    controller: phoneController,
-                    keyboardType: TextInputType.phone,
-                    borderColor: phoneError ? Colors.red : Colors.grey,
-                    errorText:
-                        phoneError ? "Please enter your phone number" : null,
-                  ),
-                  SizedBox(height: 16 * scaleFactor),
-                  CustomTextField(
-                    label: "Email",
-                    icon: Icons.email_outlined,
-                    scaleFactor: scaleFactor,
-                    controller: emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    borderColor:
-                        emailError || emailNotVerified
-                            ? Colors.red
-                            : Colors.grey,
-                    errorText:
-                        emailError
-                            ? "Please enter your email"
-                            : emailNotVerified
-                            ? "Please verify your email"
-                            : null,
-                    suffix:
-                        showVerifyButton
-                            ? TextButton(
-                              onPressed:
-                                  isSendingOtp || otpCooldown > 0 || isLoading
-                                      ? null
-                                      : () {
-                                        print(
-                                          '➡️ Sending OTP for email: ${emailController.text.trim()}',
-                                        );
-                                        setState(() => isSendingOtp = true);
-                                        context.read<AuthBloc>().add(
-                                          RequestOtpEvent(
-                                            email: emailController.text.trim(),
-                                          ),
-                                        );
-                                      },
-                              child: Text(
-                                isSendingOtp
-                                    ? "Sending..."
-                                    : otpCooldown > 0
-                                    ? "Retry in $otpCooldown s"
-                                    : "Verify",
-                                style: TextStyle(
-                                  fontSize: 12 * scaleFactor,
-                                  color:
-                                      isSendingOtp ? Colors.grey : _buttonColor,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            )
-                            : null,
-                  ),
-                  if (showOtpField) ...[
-                    SizedBox(height: 16 * scaleFactor),
-                    CustomTextField(
-                      label: "Enter OTP",
-                      icon: Icons.lock_clock_outlined,
-                      scaleFactor: scaleFactor,
-                      controller: otpController,
-                      keyboardType: TextInputType.number,
-                      borderColor: otpError ? Colors.red : Colors.grey,
-                      errorText: otpError ? "Please enter the OTP" : null,
+                  // Header section
+                  _buildHeader(scaleFactor, isSmallScreen),
+                  SizedBox(height: 24 * scaleFactor),
+
+                  // Sign up form
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(isSmallScreen ? 24 : 32),
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.08),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
-                  ],
-                  SizedBox(height: 16 * scaleFactor),
-                  CustomTextField(
-                    label: "Password",
-                    icon: Icons.lock_outline,
-                    obscureText: obscurePassword,
-                    scaleFactor: scaleFactor,
-                    controller: passwordController,
-                    keyboardType: TextInputType.visiblePassword,
-                    borderColor: passwordError ? Colors.red : Colors.grey,
-                    errorText: passwordError ? "Please enter a password" : null,
-                    suffix: IconButton(
-                      icon: Icon(
-                        obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                        size: 22 * scaleFactor,
-                      ),
-                      onPressed: () {
-                        setState(() => obscurePassword = !obscurePassword);
-                        print(
-                          '🔹 Password visibility toggled: $obscurePassword',
-                        );
-                      },
-                    ),
-                  ),
-                  SizedBox(height: 16 * scaleFactor),
-                  CustomTextField(
-                    label: "Confirm Password",
-                    icon: Icons.lock_outline,
-                    obscureText: obscureConfirmPassword,
-                    scaleFactor: scaleFactor,
-                    controller: confirmPasswordController,
-                    keyboardType: TextInputType.visiblePassword,
-                    borderColor:
-                        confirmPasswordError ? Colors.red : Colors.grey,
-                    errorText:
-                        confirmPasswordError ? "Passwords do not match" : null,
-                    suffix: IconButton(
-                      icon: Icon(
-                        obscureConfirmPassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                        size: 22 * scaleFactor,
-                      ),
-                      onPressed: () {
-                        setState(
-                          () =>
-                              obscureConfirmPassword = !obscureConfirmPassword,
-                        );
-                        print(
-                          '🔹 Confirm password visibility toggled: $obscureConfirmPassword',
-                        );
-                      },
-                    ),
-                  ),
-                  SizedBox(height: 30 * scaleFactor),
-                  CustomButton(
-                    label: isLoading ? "Processing..." : "Sign Up",
-                    color: _buttonColor,
-                    scaleFactor: scaleFactor,
-                    onPressed: isLoading ? null : _onSignUpPressed,
-                  ),
-                  SizedBox(height: 25 * scaleFactor),
-                  CustomDividerWithText(text: "OR", scaleFactor: scaleFactor),
-                  SizedBox(height: 8 * scaleFactor),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Already have an account? ",
-                        style: TextStyle(fontSize: 14 * scaleFactor),
-                      ),
-                      TextButton(
-                        onPressed:
-                            isLoading
-                                ? null
-                                : () {
-                                  print('➡️ Navigating to Login screen');
-                                  Navigator.pushReplacementNamed(
-                                    context,
-                                    AppRoutes.login,
-                                  );
-                                },
-                        child: Text(
-                          "Login",
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Create Account",
                           style: TextStyle(
-                            color: _buttonColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14 * scaleFactor,
+                            fontSize: (isSmallScreen ? 24 : 28) * scaleFactor,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(height: 8 * scaleFactor),
+                        Text(
+                          "Join us and start your journey",
+                          style: TextStyle(
+                            fontSize: 14 * scaleFactor,
+                            color: textSecondary,
+                          ),
+                        ),
+                        SizedBox(height: 32 * scaleFactor),
+
+                        // Name field
+                        _buildNameField(scaleFactor, isSmallScreen),
+                        SizedBox(height: 20 * scaleFactor),
+
+                        // Phone field
+                        _buildPhoneField(scaleFactor, isSmallScreen),
+                        SizedBox(height: 20 * scaleFactor),
+
+                        // Email field with verification
+                        _buildEmailField(scaleFactor, isSmallScreen, isLoading),
+
+                        // OTP field (conditionally shown)
+                        if (showOtpField) ...[
+                          SizedBox(height: 20 * scaleFactor),
+                          _buildOtpField(scaleFactor, isSmallScreen),
+                        ],
+
+                        SizedBox(height: 20 * scaleFactor),
+
+                        // Password field
+                        _buildPasswordField(scaleFactor, isSmallScreen),
+                        SizedBox(height: 20 * scaleFactor),
+
+                        // Confirm password field
+                        _buildConfirmPasswordField(scaleFactor, isSmallScreen),
+                        SizedBox(height: 24 * scaleFactor),
+
+                        // Sign up button
+                        _buildSignUpButton(scaleFactor, isLoading),
+                        SizedBox(height: 32 * scaleFactor),
+
+                        // Divider
+                        _buildDivider(scaleFactor),
+                        SizedBox(height: 24 * scaleFactor),
+
+                        // Login prompt
+                        _buildLoginPrompt(scaleFactor, isLoading),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildHeader(double scaleFactor, bool isSmallScreen) {
+    return Column(
+      children: [
+        // App logo/icon
+        Container(
+          width: isSmallScreen ? 80 : 100,
+          height: isSmallScreen ? 80 : 100,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [primaryColor, accentColor],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: primaryColor.withOpacity(0.3),
+                blurRadius: 15,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Icon(
+            Icons.book_rounded,
+            size: isSmallScreen ? 40 : 48,
+            color: Colors.white,
+          ),
+        ),
+        SizedBox(height: 16 * scaleFactor),
+        Text(
+          "BookStore",
+          style: TextStyle(
+            fontSize: (isSmallScreen ? 28 : 32) * scaleFactor,
+            fontWeight: FontWeight.w800,
+            color: textPrimary,
+            letterSpacing: -0.5,
+          ),
+        ),
+        SizedBox(height: 4 * scaleFactor),
+        Text(
+          "Create your account",
+          style: TextStyle(fontSize: 14 * scaleFactor, color: textSecondary),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNameField(double scaleFactor, bool isSmallScreen) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Full Name",
+          style: TextStyle(
+            fontSize: 14 * scaleFactor,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        ),
+        SizedBox(height: 8 * scaleFactor),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: nameError ? errorColor : borderColor,
+              width: 1.5,
+            ),
+          ),
+          child: TextField(
+            controller: nameController,
+            style: TextStyle(
+              fontSize: 16 * scaleFactor,
+              color: textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isSmallScreen ? 14 : 16,
+              ),
+              hintText: "Enter your full name",
+              hintStyle: TextStyle(
+                fontSize: 14 * scaleFactor,
+                color: textSecondary,
+              ),
+              border: InputBorder.none,
+              prefixIcon: Icon(
+                Icons.person_outlined,
+                color: textSecondary,
+                size: 22 * scaleFactor,
+              ),
+            ),
+            onChanged: (value) {
+              if (nameError) {
+                setState(() {
+                  nameError = false;
+                });
+              }
+            },
+          ),
+        ),
+        if (nameError)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Please enter your name",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPhoneField(double scaleFactor, bool isSmallScreen) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Phone Number",
+          style: TextStyle(
+            fontSize: 14 * scaleFactor,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        ),
+        SizedBox(height: 8 * scaleFactor),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: phoneError ? errorColor : borderColor,
+              width: 1.5,
+            ),
+          ),
+          child: TextField(
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            style: TextStyle(
+              fontSize: 16 * scaleFactor,
+              color: textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isSmallScreen ? 14 : 16,
+              ),
+              hintText: "Enter your phone number",
+              hintStyle: TextStyle(
+                fontSize: 14 * scaleFactor,
+                color: textSecondary,
+              ),
+              border: InputBorder.none,
+              prefixIcon: Icon(
+                Icons.phone_outlined,
+                color: textSecondary,
+                size: 22 * scaleFactor,
+              ),
+            ),
+            onChanged: (value) {
+              if (phoneError) {
+                setState(() {
+                  phoneError = false;
+                });
+              }
+            },
+          ),
+        ),
+        if (phoneError)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Please enter your phone number",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEmailField(
+    double scaleFactor,
+    bool isSmallScreen,
+    bool isLoading,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Email",
+          style: TextStyle(
+            fontSize: 14 * scaleFactor,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        ),
+        SizedBox(height: 8 * scaleFactor),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: emailError || emailNotVerified ? errorColor : borderColor,
+              width: 1.5,
+            ),
+          ),
+          child: TextField(
+            controller: emailController,
+            keyboardType: TextInputType.emailAddress,
+            style: TextStyle(
+              fontSize: 16 * scaleFactor,
+              color: textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isSmallScreen ? 14 : 16,
+              ),
+              hintText: "Enter your email",
+              hintStyle: TextStyle(
+                fontSize: 14 * scaleFactor,
+                color: textSecondary,
+              ),
+              border: InputBorder.none,
+              prefixIcon: Icon(
+                Icons.email_outlined,
+                color: textSecondary,
+                size: 22 * scaleFactor,
+              ),
+              suffixIcon:
+                  showVerifyButton
+                      ? Padding(
+                        padding: EdgeInsets.only(right: 8 * scaleFactor),
+                        child: SizedBox(
+                          width: 80 * scaleFactor,
+                          child: ElevatedButton(
+                            onPressed:
+                                isSendingOtp || otpCooldown > 0 || isLoading
+                                    ? null
+                                    : () {
+                                      setState(() => isSendingOtp = true);
+                                      context.read<AuthBloc>().add(
+                                        RequestOtpEvent(
+                                          email: emailController.text.trim(),
+                                        ),
+                                      );
+                                    },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryColor,
+                              foregroundColor: Colors.white,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8 * scaleFactor,
+                                vertical: 8 * scaleFactor,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              isSendingOtp
+                                  ? "Sending..."
+                                  : otpCooldown > 0
+                                  ? "$otpCooldown s"
+                                  : "Verify",
+                              style: TextStyle(
+                                fontSize: 12 * scaleFactor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                      : null,
+            ),
+            onChanged: (value) {
+              if (emailError || emailNotVerified) {
+                setState(() {
+                  emailError = false;
+                  emailNotVerified = false;
+                });
+              }
+            },
+          ),
+        ),
+        if (emailError)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Please enter your email",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        if (emailNotVerified)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Please verify your email",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildOtpField(double scaleFactor, bool isSmallScreen) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Verification Code",
+          style: TextStyle(
+            fontSize: 14 * scaleFactor,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        ),
+        SizedBox(height: 8 * scaleFactor),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: otpError ? errorColor : borderColor,
+              width: 1.5,
+            ),
+          ),
+          child: TextField(
+            controller: otpController,
+            keyboardType: TextInputType.number,
+            style: TextStyle(
+              fontSize: 16 * scaleFactor,
+              color: textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isSmallScreen ? 14 : 16,
+              ),
+              hintText: "Enter the OTP sent to your email",
+              hintStyle: TextStyle(
+                fontSize: 14 * scaleFactor,
+                color: textSecondary,
+              ),
+              border: InputBorder.none,
+              prefixIcon: Icon(
+                Icons.lock_clock_outlined,
+                color: textSecondary,
+                size: 22 * scaleFactor,
+              ),
+            ),
+            onChanged: (value) {
+              if (otpError) {
+                setState(() {
+                  otpError = false;
+                });
+              }
+            },
+          ),
+        ),
+        if (otpError)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Please enter the OTP",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordField(double scaleFactor, bool isSmallScreen) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Password",
+          style: TextStyle(
+            fontSize: 14 * scaleFactor,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        ),
+        SizedBox(height: 8 * scaleFactor),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: passwordError ? errorColor : borderColor,
+              width: 1.5,
+            ),
+          ),
+          child: TextField(
+            controller: passwordController,
+            obscureText: obscurePassword,
+            style: TextStyle(
+              fontSize: 16 * scaleFactor,
+              color: textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isSmallScreen ? 14 : 16,
+              ),
+              hintText: "Create a password",
+              hintStyle: TextStyle(
+                fontSize: 14 * scaleFactor,
+                color: textSecondary,
+              ),
+              border: InputBorder.none,
+              prefixIcon: Icon(
+                Icons.lock_outlined,
+                color: textSecondary,
+                size: 22 * scaleFactor,
+              ),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  obscurePassword ? Icons.visibility_off : Icons.visibility,
+                  color: textSecondary,
+                  size: 20 * scaleFactor,
+                ),
+                onPressed: () {
+                  setState(() => obscurePassword = !obscurePassword);
+                },
+              ),
+            ),
+            onChanged: (value) {
+              if (passwordError) {
+                setState(() {
+                  passwordError = false;
+                });
+              }
+            },
+          ),
+        ),
+        if (passwordError)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Please enter a password",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildConfirmPasswordField(double scaleFactor, bool isSmallScreen) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Confirm Password",
+          style: TextStyle(
+            fontSize: 14 * scaleFactor,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        ),
+        SizedBox(height: 8 * scaleFactor),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: confirmPasswordError ? errorColor : borderColor,
+              width: 1.5,
+            ),
+          ),
+          child: TextField(
+            controller: confirmPasswordController,
+            obscureText: obscureConfirmPassword,
+            style: TextStyle(
+              fontSize: 16 * scaleFactor,
+              color: textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isSmallScreen ? 14 : 16,
+              ),
+              hintText: "Confirm your password",
+              hintStyle: TextStyle(
+                fontSize: 14 * scaleFactor,
+                color: textSecondary,
+              ),
+              border: InputBorder.none,
+              prefixIcon: Icon(
+                Icons.lock_outlined,
+                color: textSecondary,
+                size: 22 * scaleFactor,
+              ),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  obscureConfirmPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                  color: textSecondary,
+                  size: 20 * scaleFactor,
+                ),
+                onPressed: () {
+                  setState(
+                    () => obscureConfirmPassword = !obscureConfirmPassword,
+                  );
+                },
+              ),
+            ),
+            onChanged: (value) {
+              if (confirmPasswordError) {
+                setState(() {
+                  confirmPasswordError = false;
+                });
+              }
+            },
+          ),
+        ),
+        if (confirmPasswordError)
+          Padding(
+            padding: EdgeInsets.only(top: 8 * scaleFactor),
+            child: Text(
+              "Passwords do not match",
+              style: TextStyle(
+                fontSize: 12 * scaleFactor,
+                color: errorColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSignUpButton(double scaleFactor, bool isLoading) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: isLoading ? null : _onSignUpPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          padding: EdgeInsets.symmetric(
+            vertical: 16 * scaleFactor,
+            horizontal: 24,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+        ),
+        child:
+            isLoading
+                ? SizedBox(
+                  width: 20 * scaleFactor,
+                  height: 20 * scaleFactor,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation(Colors.white),
+                  ),
+                )
+                : Text(
+                  "Create Account",
+                  style: TextStyle(
+                    fontSize: 16 * scaleFactor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+      ),
+    );
+  }
+
+  Widget _buildDivider(double scaleFactor) {
+    return Row(
+      children: [
+        Expanded(child: Divider(color: borderColor, thickness: 1, height: 1)),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16 * scaleFactor),
+          child: Text(
+            "OR",
+            style: TextStyle(
+              fontSize: 14 * scaleFactor,
+              color: textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Expanded(child: Divider(color: borderColor, thickness: 1, height: 1)),
+      ],
+    );
+  }
+
+  Widget _buildLoginPrompt(double scaleFactor, bool isLoading) {
+    return Center(
+      child: RichText(
+        text: TextSpan(
+          style: TextStyle(fontSize: 14 * scaleFactor, color: textSecondary),
+          children: [
+            TextSpan(text: "Already have an account? "),
+            WidgetSpan(
+              child: GestureDetector(
+                onTap:
+                    isLoading
+                        ? null
+                        : () {
+                          Navigator.pushReplacementNamed(
+                            context,
+                            AppRoutes.login,
+                          );
+                        },
+                child: Text(
+                  "Login",
+                  style: TextStyle(
+                    color: primaryColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14 * scaleFactor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

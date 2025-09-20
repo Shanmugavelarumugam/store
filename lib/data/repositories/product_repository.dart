@@ -3,8 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:store/data/models/product_model.dart';
 
 class ProductRepository {
-  final String baseUrl =
-      "http://192.168.1.5:3009/api/product";
+  final String baseUrl = "http://192.168.1.5:3009/api/product";
 
   // Common method to handle GET requests
   Future<dynamic> _getRequest(String url) async {
@@ -86,4 +85,43 @@ class ProductRepository {
       throw Exception('Unexpected response format for similar products');
     }
   }
+
+  Future<List<Product>> getProductsByCategory({
+    required String category,
+    String? subCategory,
+  }) async {
+    final queryParams = {
+      "category": category,
+      if (subCategory != null) "subcategory": subCategory,
+    };
+
+    final uri = Uri.parse(
+      "$baseUrl/category/filter",
+    ).replace(queryParameters: queryParams);
+
+    final response = await http.get(uri);
+
+    if (response.statusCode == 200) {
+      final List data = jsonDecode(response.body);
+      return data.map((e) => Product.fromJson(e)).toList();
+    } else {
+      throw Exception("Failed to load products by category");
+    }
+  }
+
+  Future<List<Product>> getProductsBySubCategory(String subCategory) async {
+    final uri = Uri.parse(
+      "$baseUrl/subcategory/filter",
+    ).replace(queryParameters: {"subcategory": subCategory});
+
+    final response = await http.get(uri);
+
+    if (response.statusCode == 200) {
+      final List data = jsonDecode(response.body);
+      return data.map((e) => Product.fromJson(e)).toList();
+    } else {
+      throw Exception("Failed to load products by subcategory");
+    }
+  }
+
 }
